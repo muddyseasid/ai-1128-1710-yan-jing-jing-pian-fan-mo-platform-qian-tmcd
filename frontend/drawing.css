@@ -1,0 +1,33 @@
+:root {
+  --bg: #2c211d;
+  --surface: #3b2921;
+  --ink: #faede2;
+  --muted: #d7b29a;
+  --accent: #f0a15e;
+  --on-accent: #2c1c17;
+  --good: #a6dfb8;
+  --warn: #ffb988;
+  --line: #694536;
+  --wash: #52352a;
+  --on-good: #2c211d;
+  --radius: 6px;
+  --font-body: "PingFang SC";
+  --font-head: "Songti SC";
+  --h1: 54px;
+  --h2: 19px;
+  --heading-weight: 700;
+  --metric-ink: #f0a15e;
+  --pad: 23px;
+  --metric-size: 40px;
+  --queue-height: 270px;
+}
+:root { color-scheme: dark; }
+
+.nav-note { color: var(--muted); }
+.mast { grid-area: mast; }
+.nav { grid-area: nav; }
+.footer { display: flex; justify-content: space-between; color: var(--muted); border-top: 1px solid #876148; padding-block: 16px; font-size: 12px; }
+.mast .desk { margin: 0 0 10px; color: var(--muted); font-size: 12px; font-weight: 720; text-transform: none; letter-spacing: 0.068em; }
+h1 { margin: 0; font-family: var(--font-head), var(--font-body), sans-serif; font-size: clamp(30px,4.6vw,var(--h1)); line-height: 1.12; font-weight: var(--heading-weight); }
+h2 { margin: 0; font-family: var(--font-head), var(--font-body), sans-serif; font-size: var(--h2); }
+.footer { display: flex; justify-content: space-between; color: var(--muted); border-top: 1px solid var(--line); padding-block: 12px; font-size: 12px; }

@@ -1,0 +1,20 @@
+.shell {
+  display: grid;
+  grid-template-columns: 168px minmax(0,1.4fr) minmax(250px,.79fr);
+  grid-template-areas: 'nav mast mast' 'nav tools detail' 'nav plot detail' 'nav plot proof' 'nav metrics proof' 'nav queue queue' 'nav foot foot';
+  grid-auto-rows: min-content;
+  gap: 13px;
+  padding: clamp(18px,2.8vw,42px);
+  max-width: 1720px;
+  margin-inline: auto;
+}
+
+
+.nav { display: grid; align-content: start; gap: 22px; background: #251813; padding: 18px 12px; border: 1px solid #654638; }
+.optical-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(62px,1fr)); gap: 10px; padding: 11px 0; }
+.optical-grid .chart-mark { min-height: 60px; border-radius: 35% 45%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; box-shadow: inset var(--eccentricity) 0 #17100b3b; }
+.optical-grid small { font-size: 10px; }
+.mast { padding: 7px 0; }
+.detail-panel { border-left: 4px solid var(--accent); }
+.kpi { background: #35251e; }
+.plot-panel { background: radial-gradient(circle at 40% 30%,#4c3327,#34231c 75%); }
