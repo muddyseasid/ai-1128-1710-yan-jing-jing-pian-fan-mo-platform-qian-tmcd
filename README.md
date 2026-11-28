@@ -10,7 +10,7 @@ docker compose exec -T app python -m lensbench.cli plan --summary
 docker compose exec -T app pytest -q
 ```
 
-打开 [业务工作台](http://127.0.0.1:19749/)。选一张待办单据看读数、模型依据和去向，修改额度后重算，核对签发结果和 CSV。
+打开 [业务工作台](http://127.0.0.1:19749/)。选一张待办单据看读数、模型依据和去向，修改额度后重算，核对签发结果和 CSV。签发历史里选原签版本、勾训练回执，可生成「回执撤回后的台签续用清单」：每副去向和依据、重训范围、夹位裁决、停用名单都在一页里。
 
 ## 接口
 
@@ -25,5 +25,9 @@ docker compose exec -T app pytest -q
 | `GET /api/plan.csv` | 导出全量去向 |
 | `POST /api/releases` | 提交 `budget`、`document`、`expected_version`、`operator` 签发 |
 | `GET /api/releases/{version}` | 固定版本的完整计划 |
+| `GET /api/training-receipts` | 可撤回的训练回执（原单 + 修订） |
+| `POST /api/continuations/preview` | 撤回训练回执后重训，返回续用清单（不写台账） |
+| `POST /api/continuations` | 以原签版本为基线签发续用复核版 |
+| `GET /api/continuations/{version}` | 固定版本的续用复核计划 |
 
 [数据与模型约定](docs/SPEC.md) · [模块与边界](docs/DEPTH.md) · [运行和签发](docs/OPERATIONS.md) · [样例数据](sample_data/README.md)。

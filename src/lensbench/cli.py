@@ -32,7 +32,27 @@ def build_parser():
     issue.add_argument('--expect', type=int, required=True)
     issue.add_argument('--document', required=True)
     issue.add_argument('--operator', required=True)
+    commands.add_parser('receipts', help='列出可撤回的训练回执（原单 + 修订）')
+    review = commands.add_parser('continuation', help='撤回训练回执后的台签续用清单')
+    review.add_argument('--baseline', type=int, required=True, help='原签发版本号')
+    review.add_argument('--withdraw', action='append', default=[], metavar='单号:修订', help='撤回的原单同修订，可重复')
+    review.add_argument('--budget', type=int)
+    review.add_argument('--export', type=Path)
+    review.add_argument('--publish', action='store_true', help='按预览摘要登记续用复核版')
+    review.add_argument('--expect', type=int, help='签发时的台账版本')
+    review.add_argument('--document', help='预览返回的计划摘要')
+    review.add_argument('--operator', help='当班签发人')
     return parser
+
+
+def _withdrawals(tokens):
+    parsed = []
+    for token in tokens:
+        key, _, revision = token.rpartition(':')
+        if not key or not revision.isdigit():
+            raise ValueError(f'invalid_withdraw_argument:{token}')
+        parsed.append({'key': key, 'revision': int(revision)})
+    return parsed
 
 
 def present_plan(pair_worklist_desk, args):
@@ -52,6 +72,23 @@ def run(args):
                 'rejected': [{'line': row.line, 'key': row.key, 'reason': row.reason} for row in result.lens_envelope_rejections]}
     if args.task == 'history':
         return optical_register_history(OpticalRegister(args.state))
+    if args.task == 'receipts':
+        from .lens_certificate.continuation import training_receipts
+        return {'rows': training_receipts(PairWorklistDesk(args.data) if args.data else PairWorklistDesk())}
+    if args.task == 'continuation':
+        from .lens_certificate.continuation import prepare_continuation, sign_continuation
+        withdrawals = _withdrawals(args.withdraw)
+        desk = PairWorklistDesk(args.data) if args.data else PairWorklistDesk()
+        if args.publish:
+            if args.expect is None or not args.document or not args.operator:
+                raise ValueError('publish_requires_expect_document_operator')
+            return sign_continuation(desk, OpticalRegister(args.state), args.baseline, withdrawals,
+                                     args.budget, args.document, args.expect, args.operator)
+        result = prepare_continuation(desk, OpticalRegister(args.state), args.baseline, withdrawals, args.budget)
+        if args.export:
+            from .lens_certificate.export import export_pair_worklist_csv
+            args.export.write_text(export_pair_worklist_csv(result['plan']), encoding='utf-8')
+        return result
     pair_worklist_desk = PairWorklistDesk(args.data) if args.data else PairWorklistDesk()
     if args.task == 'inbox':
         return pair_worklist_desk.survey()

@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>眼镜镜片返磨台签</title><link rel="stylesheet" href="/assets/boards.css"><link rel="stylesheet" href="/assets/drawing.css"><link rel="stylesheet" href="/assets/cards.css"><link rel="stylesheet" href="/assets/flows.css"><link rel="stylesheet" href="/assets/ledger.css"><link rel="stylesheet" href="/assets/states.css">
 <script type="module" src="/assets/workbench.js"></script></head>
-<body><main class="shell"><nav class="nav" aria-label="工作区"><span class="brand">镜片加工台</span><a href="#chart">业务分布</a><a href="#queue">待返磨包</a><a href="#evidence-section">签发记录</a><span class="nav-note">验光加工室班长</span></nav>
+<body><main class="shell"><nav class="nav" aria-label="工作区"><span class="brand">镜片加工台</span><a href="#chart">业务分布</a><a href="#queue">待返磨包</a><a href="#history-section">签发历史</a><a href="#evidence-section">签发记录</a><span class="nav-note">验光加工室班长</span></nav>
 <header class="mast"><p class="desk">验光加工室班长 / 梯度提升回归</p><h1>眼镜镜片返磨台签</h1></header>
 <section class="tools" aria-label="计划设置">
       <form id="plan-form"><label for="budget">返磨额度</label><input id="budget" name="budget" type="number" min="0" max="150" value="18" required>
@@ -20,6 +20,19 @@
 <dl class="kpis" aria-label="计划摘要"><div class="kpi"><dt>已安排</dt><dd id="scheduled">—</dd></div><div class="kpi"><dt>候补</dt><dd id="queued">—</dd></div><div class="kpi"><dt>留置</dt><dd id="held">—</dd></div><div class="kpi"><dt>额度使用</dt><dd id="spent">—</dd></div></dl>
 <section class="panel list-panel" id="queue" aria-labelledby="queue-heading">
       <div class="panel-head"><h2 id="queue-heading">待返磨包</h2><span id="shown"></span>
-        <select id="filter" aria-label="按去向筛选"><option value="all">全部去向</option><option value="scheduled">已安排</option><option value="queued">候补</option><option value="held">留置</option></select></div>
+        <select id="filter" aria-label="按去向筛选"><option value="all">全部去向</option><option value="scheduled">已安排</option><option value="queued">候补</option><option value="held">留置</option><option value="retired">整副停用</option></select></div>
       <div class="list-scroll"><ul id="list"></ul></div></section>
+<section class="panel history-panel" id="history-section" aria-labelledby="history-heading">
+      <div class="panel-head"><h2 id="history-heading">签发历史与续用清单</h2><span id="history-note"></span></div>
+      <div class="history-body">
+        <div class="history-list"><ul id="history"></ul></div>
+        <div class="continuation">
+          <form id="withdrawal-form"><fieldset><legend>撤回训练回执（原单 + 同修订）</legend><div id="withdrawal-picks" class="withdrawal-picks"></div></fieldset>
+            <button id="continuation-preview" type="button" disabled>生成续用清单</button></form>
+          <div class="details" id="continuation-view" aria-live="polite"><p class="empty">选一份原签发版本，再挑训练回执生成续用清单。</p></div>
+          <form id="continuation-sign"><label><span>签发人</span> <input id="continuation-operator" maxlength="40" required autocomplete="name"></label>
+            <button class="primary" id="continuation-publish" type="submit" disabled>登记续用复核版</button></form>
+          <output id="continuation-issued" aria-live="polite"></output>
+        </div>
+      </div></section>
 <footer class="footer"><span id="version"></span><span>模拟业务单据</span></footer></main></body></html>

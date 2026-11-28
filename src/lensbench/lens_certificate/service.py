@@ -5,7 +5,7 @@ from .contracts import PublishError, OpticalRegisterEntry, StalePlan
 from .export import canonical, digest
 from .storage import OpticalRegister, version
 
-HEAD = 'version, document, issued_at, operator, budget, item_count'
+HEAD = 'version, document, issued_at, operator, budget, item_count, kind, baseline_version'
 
 
 def active_lens_envelopes(optical_register: OpticalRegister):
@@ -28,7 +28,8 @@ def optical_register_history(optical_register: OpticalRegister, limit=30, before
 def read_optical_register(optical_register: OpticalRegister, requested):
     with optical_register.connection() as database:
         row = database.execute("""SELECT version, signed_entries.document, issued_at, operator,
-                                 budget, item_count, signed_documents.body FROM signed_entries
+                                 budget, item_count, signed_entries.kind, signed_entries.baseline_version,
+                                 signed_documents.body FROM signed_entries
                                  JOIN signed_documents USING (document) WHERE version = ?""", (requested,)).fetchone()
     if row is None:
         return None
@@ -37,10 +38,15 @@ def read_optical_register(optical_register: OpticalRegister, requested):
     return {'release': OpticalRegisterEntry(**metadata).present(), 'plan': document}
 
 
-def sign_pair_worklist(optical_register: OpticalRegister, pair_worklist, claimed_digest, expected_version, operator):
+def sign_pair_worklist(optical_register: OpticalRegister, pair_worklist, claimed_digest, expected_version, operator,
+                       kind='dispatch', baseline_version=None, review_key=None):
     operator = operator.strip()
     if not operator or len(operator) > 40 or not operator.isprintable():
         raise PublishError('invalid_operator')
+    if kind not in {'dispatch', 'receipt_withdrawal_review'}:
+        raise PublishError('invalid_release_kind')
+    if (kind == 'receipt_withdrawal_review') != (review_key is not None):
+        raise PublishError('invalid_release_kind')
     fingerprint = digest(pair_worklist)
     if claimed_digest != fingerprint:
         raise StalePlan('plan_changed')
@@ -49,16 +55,26 @@ def sign_pair_worklist(optical_register: OpticalRegister, pair_worklist, claimed
         raise PublishError('nothing_to_publish')
     body = canonical(pair_worklist)
     with optical_register.transaction() as database:
+        if review_key is not None:
+            reviewed = database.execute(f'SELECT {HEAD} FROM signed_entries WHERE review_key = ?', (review_key,)).fetchone()
+            if reviewed:
+                if reviewed['document'] != fingerprint:
+                    raise StalePlan('plan_changed')
+                return OpticalRegisterEntry(**dict(reviewed), replay=True).present()
         existing = database.execute(f'SELECT {HEAD} FROM signed_entries WHERE document = ?', (fingerprint,)).fetchone()
         if existing:
             return OpticalRegisterEntry(**dict(existing), replay=True).present()
         latest = version(database)
         if latest != expected_version:
             raise StalePlan('register_changed')
-        optical_register_entry = OpticalRegisterEntry(latest + 1, fingerprint, datetime.now(timezone.utc).isoformat(), operator, pair_worklist['budget'], scheduled)
+        optical_register_entry = OpticalRegisterEntry(latest + 1, fingerprint, datetime.now(timezone.utc).isoformat(), operator,
+                                                      pair_worklist['budget'], scheduled, kind=kind, baseline_version=baseline_version)
         database.execute('INSERT INTO signed_documents (document, body) VALUES (?, ?)', (fingerprint, body))
-        database.execute(f'INSERT INTO signed_entries ({HEAD}) VALUES (?, ?, ?, ?, ?, ?)',
-                         (optical_register_entry.version, fingerprint, optical_register_entry.issued_at, operator, pair_worklist['budget'], scheduled))
+        database.execute(f'INSERT INTO signed_entries ({HEAD}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                         (optical_register_entry.version, fingerprint, optical_register_entry.issued_at, operator,
+                          optical_register_entry.budget, scheduled, kind, baseline_version))
+        if review_key is not None:
+            database.execute('UPDATE signed_entries SET review_key = ? WHERE version = ?', (review_key, optical_register_entry.version))
     return optical_register_entry.present()
 
 

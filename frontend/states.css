@@ -16,6 +16,29 @@ a { color: inherit; }
 .list-panel { grid-area: queue; }
 .detail-panel { grid-area: detail; }
 .evidence-panel { grid-area: proof; }
+.history-panel { grid-area: history; }
+.history-body { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap: 18px; }
+.history-list #history { margin: 0; padding: 0; list-style: none; max-height: 320px; overflow: auto; scrollbar-width: thin; }
+.history-entry { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center; width: 100%; padding: 9px 10px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid #705042; }
+.history-entry[aria-pressed=true], .history-entry:hover { background: #5c3d2f; }
+.history-entry .meta { display: grid; gap: 2px; font-size: 12px; }
+.history-entry small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-entry .tag { font-size: 11px; font-weight: 750; padding: 3px 8px; border: 1px solid currentColor; border-radius: 3px; white-space: nowrap; }
+.history-entry .tag.dispatch { color: var(--good); }
+.history-entry .tag.receipt_withdrawal_review { color: var(--accent); }
+.continuation { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.withdrawal-picks { display: grid; gap: 4px; max-height: 132px; overflow: auto; scrollbar-width: thin; font-size: 12px; }
+.withdrawal-picks label { display: flex; gap: 8px; align-items: center; }
+.withdrawal-picks input { width: auto; }
+#continuation-sign { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 0; }
+#continuation-operator { width: min(150px,100%); }
+#continuation-issued { color: var(--good); font-weight: 736; }
+.badge.retired { color: #e08a8a; }
+.chart-mark.retired { color: #e08a8a; border-color: #e08a8a; }
+.continuation-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.continuation-table th, .continuation-table td { padding: 6px 7px; border-bottom: 1px solid #705042; text-align: left; vertical-align: top; }
+.continuation-table th { color: var(--muted); font-weight: 650; white-space: nowrap; }
+@media (max-width: 820px){ .history-body { grid-template-columns: minmax(0,1fr); } }
 h3 { margin: 0 0 8px; font-size: 13px; }
 .tools form { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .tools input { width: 73px; }
@@ -36,7 +59,7 @@ input, select { padding: 9px 10px; border: 1px solid #705042; background-color: 
 @media (max-width: 820px){
   .shell {
     grid-template-columns: minmax(0,1fr) !important;
-    grid-template-areas: 'nav' 'mast' 'tools' 'metrics' 'plot' 'queue' 'detail' 'proof' 'foot' !important;
+    grid-template-areas: 'nav' 'mast' 'tools' 'metrics' 'plot' 'queue' 'detail' 'proof' 'history' 'foot' !important;
     gap: 12px !important;
     padding: 12px !important;
   }

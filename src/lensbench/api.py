@@ -27,6 +27,23 @@ class PublishRequest(BaseModel):
     operator: str = Field(min_length=1, max_length=40)
 
 
+class WithdrawalItem(BaseModel):
+    key: str = Field(min_length=1, max_length=48)
+    revision: StrictInt = Field(ge=1, le=999)
+
+
+class ContinuationPreviewRequest(BaseModel):
+    baseline_version: StrictInt = Field(ge=1)
+    withdrawals: list[WithdrawalItem] = Field(min_length=1, max_length=50)
+    budget: StrictInt | None = Field(default=None, ge=0, le=150)
+
+
+class ContinuationPublishRequest(ContinuationPreviewRequest):
+    expected_version: StrictInt = Field(ge=0)
+    document: str = Field(pattern=r'^[0-9a-f]{64}$')
+    operator: str = Field(min_length=1, max_length=40)
+
+
 def create_app(pair_worklist_desk=None, optical_register=None):
     pair_worklist_desk = pair_worklist_desk if pair_worklist_desk is not None else PairWorklistDesk()
     optical_register = optical_register if optical_register is not None else OpticalRegister(Path(os.environ.get('APP_STATE', '.state')) / 'registrar.sqlite3')
@@ -192,5 +209,43 @@ def create_app(pair_worklist_desk=None, optical_register=None):
             raise HTTPException(409, str(exc)) from exc
         except PublishError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.get('/api/training-receipts')
+    def receipts():
+        from .lens_certificate.continuation import training_receipts
+        return {'rows': training_receipts(pair_worklist_desk)}
+
+    @app.post('/api/continuations/preview')
+    def continuation_preview(request: ContinuationPreviewRequest):
+        from .lens_certificate.continuation import prepare_continuation
+        try:
+            return prepare_continuation(pair_worklist_desk, optical_register, request.baseline_version,
+                                        [item.model_dump() for item in request.withdrawals], request.budget)
+        except PublishError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post('/api/continuations')
+    def continuation_issue(request: ContinuationPublishRequest):
+        from .lens_certificate.continuation import sign_continuation
+        try:
+            return sign_continuation(pair_worklist_desk, optical_register, request.baseline_version,
+                                     [item.model_dump() for item in request.withdrawals], request.budget,
+                                     request.document, request.expected_version, request.operator)
+        except StalePlan as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except PublishError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get('/api/continuations/{version}')
+    def continuation_read(version: int):
+        from .lens_certificate.continuation import read_continuation
+        data = read_continuation(optical_register, version)
+        if data is None:
+            raise HTTPException(404, '未找到续用复核版本')
+        return data
 
     return app

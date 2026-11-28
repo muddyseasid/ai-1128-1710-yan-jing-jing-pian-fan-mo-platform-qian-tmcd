@@ -12,7 +12,7 @@ def decentration_estimate_observed_risk(value):
 def balance_pair_worklist(pair_worklist, pair_worklist_capacity):
     statuses = [row.status for row in pair_worklist.rows]
     admitted = tuple(row.propose_pair_worklist_line for row in pair_worklist.pair_worklist_selected())
-    if any(state not in ('held', 'scheduled', 'queued') for state in statuses):
+    if any(state not in ('held', 'scheduled', 'queued', 'retired') for state in statuses):
         raise ValueError('invalid_decision_status')
     spent = pair_worklist_capacity.total - pair_worklist.remaining
     if spent != sum(job.clamp_units for job in admitted) or not 0 <= spent <= pair_worklist_capacity.total:
@@ -28,7 +28,10 @@ def balance_pair_worklist(pair_worklist, pair_worklist_capacity):
         pair_worklist_consumed.append(debit)
     if zone and zone.most_common(1)[0][1] > pair_worklist_capacity.area_limit:
         raise ValueError('area_cap_mismatch')
-    return {'counts': dict(scheduled=statuses.count('scheduled'), held=statuses.count('held'), queued=statuses.count('queued')),
+    counts = dict(scheduled=statuses.count('scheduled'), held=statuses.count('held'), queued=statuses.count('queued'))
+    if 'retired' in statuses:
+        counts['retired'] = statuses.count('retired')
+    return {'counts': counts,
             'capacity': pair_worklist_capacity.total, 'spent': spent, 'unused': pair_worklist.remaining,
             'channels_used': tuple(pair_worklist_consumed), 'channels_remaining': pair_worklist.pair_worklist_unused_channels,
             'reserved': pair_worklist.pair_worklist_protected_units, 'opening': pair_worklist_capacity.pair_worklist_channels}
@@ -61,7 +64,7 @@ def pair_worklist_totals(pair_worklist):
     districts = {}
     for row in pair_worklist.rows:
         ticket = row.propose_pair_worklist_line
-        item = districts.setdefault(ticket.bench_section, {'scheduled': 0, 'held': 0, 'queued': 0, 'unserved_priority': 0.0,
+        item = districts.setdefault(ticket.bench_section, {'scheduled': 0, 'held': 0, 'queued': 0, 'retired': 0, 'unserved_priority': 0.0,
                                                  'spent': 0, 'channel_use': [0] * len(ticket.pair_worklist_resource_units)})
         item[row.status] += 1
         if row.status == 'scheduled':

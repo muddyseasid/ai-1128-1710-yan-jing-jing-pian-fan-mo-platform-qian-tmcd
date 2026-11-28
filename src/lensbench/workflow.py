@@ -19,10 +19,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class PairWorklistDesk:
-    def __init__(self, records=ROOT / 'sample_data', prescription_edition_window=None):
+    def __init__(self, records=ROOT / 'sample_data', prescription_edition_window=None, withdrawals=()):
+        self.records = records
         self.prescription_edition_window = prescription_edition_window or PrescriptionEditionWindow(VALIDATION_START, EVALUATION_END, FREEZE, EMBARGO_HOURS)
-        self.lens_envelope_intake, fitting_inspections, self.fitting_inspection_rejections = load_lens_envelope_packet(records)
-        self.lens_envelope_population = reconstruct_lens_envelope_history(self.lens_envelope_intake.records, fitting_inspections, self.prescription_edition_window)
+        self.withdrawals = tuple(withdrawals)
+        self.lens_envelope_intake, self.fitting_inspections, self.fitting_inspection_rejections = load_lens_envelope_packet(records)
+        self._derive()
+
+    def _derive(self):
+        self.lens_envelope_population = reconstruct_lens_envelope_history(self.lens_envelope_intake.records, self.fitting_inspections, self.prescription_edition_window, self.withdrawals)
         self.decentration_estimate_model = fit(self.lens_envelope_population.decentration_estimate_training)
         self.fitting_check_report = replay_pair_worklist(self.decentration_estimate_model, self.lens_envelope_population.fitting_check_holdout)
         self.active_lens_envelopes = {row.key: row for row in self.lens_envelope_population.active_lens_envelopes}
@@ -30,6 +35,13 @@ class PairWorklistDesk:
         self.forecasts = {key: review_decentration_estimate(self.active_lens_envelopes[key], decentration_estimate, self.fitting_check_report)
                           for key, decentration_estimate in self.decentration_estimates.items()}
         self.replay = lru_cache(maxsize=16)(self._replay)
+
+    def with_withdrawals(self, withdrawals):
+        """撤回训练回执后整体重训；补值中心与缩放一并从剩余训练样本重新拟合。"""
+        extra = tuple(dict.fromkeys((*self.withdrawals, *withdrawals)))
+        if extra == self.withdrawals:
+            return self
+        return PairWorklistDesk(self.records, self.prescription_edition_window, extra)
 
     def _replay(self, budget):
         return compare(self.decentration_estimate_model, self.fitting_check_report, self.lens_envelope_population.fitting_check_holdout, self.pair_worklist_capacity(budget)).json()

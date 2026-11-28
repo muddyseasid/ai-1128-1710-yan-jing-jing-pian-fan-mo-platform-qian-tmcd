@@ -143,3 +143,29 @@ def test_native_evidence_survives_export_and_immutable_release(client):
     assert client.post('/api/releases', json=request).status_code == 200
     issued = client.get('/api/releases/1').json()['plan']['rows']
     assert next(row for row in issued if row['key'] == scheduled['key'])['operational_evidence'] == proof
+
+
+def test_continuation_http_flow_keeps_baseline_and_dedupes_review(client):
+    plan = client.get('/api/plan').json()
+    assert client.post('/api/releases', json={'budget': plan['plan']['budget'], 'document': plan['document'],
+                                              'expected_version': 0, 'operator': '班长'}).json()['version'] == 1
+    receipts = client.get('/api/training-receipts').json()['rows']
+    assert receipts and len(receipts) > 200
+    withdrawal = [{'key': receipts[0]['key'], 'revision': receipts[0]['revision']}]
+    preview = client.post('/api/continuations/preview', json={'baseline_version': 1, 'withdrawals': withdrawal})
+    assert preview.status_code == 200
+    body = preview.json()
+    assert body['plan']['baseline_version'] == 1 and body['plan']['withdrawals']
+    request = {'baseline_version': 1, 'withdrawals': withdrawal, 'document': body['document'],
+               'expected_version': body['version'], 'operator': '班长'}
+    issued = client.post('/api/continuations', json=request).json()
+    assert issued['version'] == 2 and issued['kind'] == 'receipt_withdrawal_review'
+    assert client.post('/api/continuations', json=request | {'expected_version': 0}).json()['replay'] is True
+    reviewed = client.get('/api/continuations/2').json()
+    assert reviewed['plan']['kind'] == 'receipt_withdrawal_review'
+    assert client.get('/api/continuations/1').status_code == 404
+    assert client.get('/api/releases/1').json()['release']['kind'] == 'dispatch'
+    assert client.get('/api/releases').json()['items'][1]['version'] == 1
+    assert client.post('/api/continuations/preview', json={'baseline_version': 1,
+                       'withdrawals': [{'key': 'missing', 'revision': 1}]}).status_code == 422
+    assert client.post('/api/continuations/preview', json={'baseline_version': 1, 'withdrawals': []}).status_code == 422

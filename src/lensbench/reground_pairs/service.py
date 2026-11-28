@@ -18,7 +18,7 @@ def propose_pair_worklist_line(lens_envelope, fitting_check, prescription_editio
                   pair_worklist_protective_hold, rule, round(remaining, 2), lens_envelope.remake_priority)
 
 
-def prepare_pair_worklist(pair_worklist_candidates, pair_worklist_capacity: PairWorklistCapacity):
+def prepare_pair_worklist(pair_worklist_candidates, pair_worklist_capacity: PairWorklistCapacity, pinned=(), retired=()):
     available = list(pair_worklist_capacity.pair_worklist_channels)
     reserve = tuple(pair_worklist_protected_units(pair_worklist_capacity))
     if len(reserve) != len(available) or any(amount > balance for balance, amount in zip(available, reserve)):
@@ -29,13 +29,18 @@ def prepare_pair_worklist(pair_worklist_candidates, pair_worklist_capacity: Pair
     cohort_used = Counter()
     output = []
     seen = set()
-    ordered = sorted(pair_worklist_candidates, key=lambda item: (-item.pair_worklist_priority, item.pair_worklist_hours_left, item.key))
+    locked = frozenset(pinned)
+    retired_set = frozenset(retired)
+    ordered = sorted(pair_worklist_candidates,
+                     key=lambda item: (0 if item.key in locked else 1, -item.pair_worklist_priority, item.pair_worklist_hours_left, item.key))
     for item in ordered:
         if item.key in seen:
             raise ValueError('duplicate_dispatch_key')
         seen.add(item.key)
         group_limit = len(ordered) if item.refractive_class not in COHORTS else MAX_AREA_SHARES.get(item.refractive_class, len(ordered))
-        if item.pair_worklist_hold_reason:
+        if item.key in retired_set:
+            row = PairWorklistLine(item, 'retired', 'edge_margin_after_refit')
+        elif item.pair_worklist_hold_reason:
             row = PairWorklistLine(item, 'held', item.pair_worklist_hold_reason)
         elif item.clamp_units > remaining:
             row = PairWorklistLine(item, 'queued', 'budget_exhausted')

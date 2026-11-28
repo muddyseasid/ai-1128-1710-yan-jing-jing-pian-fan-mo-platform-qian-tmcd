@@ -91,4 +91,4 @@ def operations_readout(pair_worklist, fitting_inspection_outcomes):
 def pair_worklist_physical_readout(lens_envelope, estimate, assignment, lens_envelope_reference):
     from .physical_cost import pair_worklist_dispatch_evidence
     centers = tuple(scale.center for scale in lens_envelope_reference.lens_envelope_scales)
-    return pair_worklist_dispatch_evidence(lens_envelope, estimate, assignment.propose_pair_worklist_line.pair_worklist_resource_units, centers, assignment.status != 'held')
+    return pair_worklist_dispatch_evidence(lens_envelope, estimate, assignment.propose_pair_worklist_line.pair_worklist_resource_units, centers, assignment.status not in ('held', 'retired'))

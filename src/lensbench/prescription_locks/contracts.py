@@ -24,6 +24,24 @@ class PrescriptionEditionWindow:
 
 
 @dataclass(frozen=True, slots=True)
+class ReceiptWithdrawal:
+    """撤回某张原单同修订的训练回执。"""
+
+    key: str
+    edging_revision: int
+
+    def __post_init__(self):
+        if not self.key or len(self.key) > 48 or any(c in self.key for c in '\r\n\t'):
+            raise ValueError('invalid_withdrawal_key')
+        if not 1 <= self.edging_revision <= 999:
+            raise ValueError('invalid_withdrawal_revision')
+
+    @property
+    def lens_envelope_identity(self):
+        return self.key, self.edging_revision
+
+
+@dataclass(frozen=True, slots=True)
 class LensEnvelopeEvidence:
     lens_envelope: LensEnvelope
     fitting_inspection: FittingInspection
@@ -40,9 +58,11 @@ class LensEnvelopeWindowedPopulation:
     active_lens_envelopes: tuple[LensEnvelope, ...]
     excluded: dict[str, int]
     prescription_edition_window: PrescriptionEditionWindow
+    withdrawn_receipts: tuple[LensEnvelopeEvidence, ...] = ()
 
     def counts(self):
         return {
             'training': len(self.decentration_estimate_training), 'holdout': len(self.fitting_check_holdout),
             'current': len(self.active_lens_envelopes), 'excluded': dict(sorted(self.excluded.items())),
+            'withdrawn': len(self.withdrawn_receipts),
         }

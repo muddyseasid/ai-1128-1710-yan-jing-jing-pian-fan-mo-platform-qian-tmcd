@@ -1,12 +1,38 @@
 from collections import Counter
 from datetime import timedelta
 
-from .contracts import LensEnvelopeWindowedPopulation, LensEnvelopeEvidence, PrescriptionEditionWindow
+from .contracts import LensEnvelopeWindowedPopulation, LensEnvelopeEvidence, PrescriptionEditionWindow, ReceiptWithdrawal
 from .vintages import index_lens_envelopes, lens_envelope_first_arrival, match_fitting_inspection, fitting_inspection_index, lens_envelope_available_at
 from ..settings import HISTORIC_SNAPSHOT_HOURS
 
 
-def reconstruct_lens_envelope_history(lens_envelopes, fitting_inspections, prescription_edition_window: PrescriptionEditionWindow):
+def _apply_withdrawals(training, verification, withdrawals):
+    """撤回只认原单同修订；回验样本不可撤回，避免泄漏到训练。"""
+    requested = tuple(dict.fromkeys(withdrawals))
+    if not requested:
+        return training, ()
+    training_identities = {sample.lens_envelope.lens_envelope_identity: sample for sample in training}
+    verification_identities = {sample.lens_envelope.lens_envelope_identity for sample in verification}
+    training_keys = {key for key, _ in training_identities}
+    verification_keys = {key for key, _ in verification_identities}
+    removed, withdrawn = set(), []
+    for item in requested:
+        identity = item.lens_envelope_identity
+        if identity in training_identities:
+            if item.lens_envelope_identity not in removed:
+                removed.add(identity)
+                withdrawn.append(training_identities[identity])
+            continue
+        if identity in verification_identities:
+            raise ValueError('withdrawal_targets_holdout')
+        if item.key in training_keys or item.key in verification_keys:
+            raise ValueError('withdrawal_revision_mismatch')
+        raise ValueError('withdrawal_not_in_training')
+    kept = tuple(sample for sample in training if sample.lens_envelope.lens_envelope_identity not in removed)
+    return kept, tuple(withdrawn)
+
+
+def reconstruct_lens_envelope_history(lens_envelopes, fitting_inspections, prescription_edition_window: PrescriptionEditionWindow, withdrawals=()):
     ticket_history = index_lens_envelopes(lens_envelopes)
     calendar = {key: lens_envelope_first_arrival(stream) for key, stream in ticket_history.items()}
     receipt_index = fitting_inspection_index(fitting_inspections)
@@ -46,7 +72,10 @@ def reconstruct_lens_envelope_history(lens_envelopes, fitting_inspections, presc
     order = lambda example: (example.lens_envelope.inspected_at, example.lens_envelope.key)
     decentration_estimate_training = tuple(sorted(pair_worklist_eligible['training'], key=order))
     verification = tuple(sorted(pair_worklist_eligible['holdout'], key=order))
-    return LensEnvelopeWindowedPopulation(decentration_estimate_training, verification, tuple(pair_worklist_eligible['current']), dict(exclusions), prescription_edition_window)
+    decentration_estimate_training, withdrawn = _apply_withdrawals(decentration_estimate_training, verification, withdrawals)
+    if withdrawn:
+        exclusions['receipt_withdrawn'] = len(withdrawn)
+    return LensEnvelopeWindowedPopulation(decentration_estimate_training, verification, tuple(pair_worklist_eligible['current']), dict(exclusions), prescription_edition_window, withdrawn)
 
 
 def trace_prescription_edition(lens_envelope_population: LensEnvelopeWindowedPopulation, key: str):

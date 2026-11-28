@@ -18,10 +18,12 @@ class OpticalRegisterEntry:
     budget: int
     item_count: int
     replay: bool = False
+    kind: str = 'dispatch'
+    baseline_version: int | None = None
 
     def present(self):
         return {
             'version': self.version, 'document': self.document, 'issued_at': self.issued_at,
             'operator': self.operator, 'budget': self.budget, 'item_count': self.item_count,
-            'replay': self.replay,
+            'replay': self.replay, 'kind': self.kind, 'baseline_version': self.baseline_version,
         }
